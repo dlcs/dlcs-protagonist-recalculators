@@ -108,7 +108,8 @@ def __run_sql(conn):
     # Step 1: aggregate ImageStorage and Adjuncts per customer/space and upsert into CustomerStorage.
     # Three CTEs build up the fresh totals:
     #   img_cte   — sums Size, ThumbnailSize, and AdjunctSize from ImageStorage
-    #   adj_cte   — counts hosted adjuncts (Origin IS NOT NULL/non-empty) from the Adjuncts table,
+    #   adj_cte   — counts adjuncts whose bytes DLCS stores (uploaded content, or a non-optimised Origin)
+    #               from the Adjuncts table,
     #               extracting Customer and Space from the AssetId string ({customer}/{space}/{id})
     #   cte       — joins the two, so every customer/space row has both image and adjunct metrics
     # The UPSERT inserts new rows for customer/space pairs not yet in CustomerStorage,
@@ -131,17 +132,22 @@ def __run_sql(conn):
             FROM "ImageStorage"
             GROUP BY "Customer", "Space"
         ),
-        -- Count hosted-and-stored adjuncts per customer/space.
+        -- Count adjuncts stored by DLCS per customer/space.
         -- AssetId is stored as '{customer}/{space}/{id}', so split_part extracts the components.
-        -- An adjunct is hosted (i.e. has an Origin) but only actually occupies storage when it
-        -- isn't "Optimised" - optimised adjuncts are hosted without their bytes being stored, so
-        -- they must be excluded here even though ImageStorage still records a measured size for them.
+        -- Mirrors Protagonist's AdjunctX.CountsTowardStoredSize(). An adjunct counts when either:
+        --   * its content was uploaded directly to the API (has UploadedContent). The bytes live in the
+        --     DLCS origin bucket, so they always count. These are flagged "Optimised" (served from where
+        --     they were uploaded), so the Optimised flag must not exclude them.
+        --   * it has an Origin that isn't "Optimised". Adjuncts at a customer's optimised origin keep
+        --     their bytes in that origin, so they're excluded here even though ImageStorage still
+        --     records a measured size for them.
         adj_cte AS (
             SELECT CAST(split_part("AssetId", '/', 1) AS integer) AS "Customer",
                    CAST(split_part("AssetId", '/', 2) AS integer) AS "Space",
                    COUNT(*) AS "NumberOfAdjunctsInAdjunctsTable"
             FROM "Adjuncts"
-            WHERE COALESCE("Origin", '') != '' AND "Optimised" = false
+            WHERE COALESCE("UploadedContent", '') != ''
+               OR (COALESCE("Origin", '') != '' AND "Optimised" = false)
             GROUP BY 1, 2
         ),
         -- Combine image and adjunct aggregates. LEFT JOIN so spaces with no hosted adjuncts
