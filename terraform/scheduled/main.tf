@@ -12,7 +12,7 @@ locals {
 }
 
 module "recalc_container_definition" {
-  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/ecs/container_definition/?ref=v3.44"
+  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/ecs/container_definition/?ref=v3.55"
 
   secrets     = local.secrets
   environment = var.environment
@@ -35,17 +35,19 @@ module "recalc_container_definition" {
 }
 
 module "recalc_task" {
-  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/ecs/task_definition/?ref=v3.44"
+  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/ecs/task_definition/?ref=v3.55"
 
   task_name    = local.full_name
   network_mode = "bridge"
   launch_types = ["EC2"]
 
   container_definitions = [module.recalc_container_definition.container_definition]
+
+  tags = var.tags
 }
 
 module "recalc_secrets" {
-  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/services/tasks/secrets/?ref=v3.44"
+  source = "git::https://github.com/digirati-co-uk/terraform-aws-modules.git//tf/modules/services/tasks/secrets/?ref=v3.55"
 
   role_name = module.recalc_task.task_execution_role_name
   secrets   = local.secrets
