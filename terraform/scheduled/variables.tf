@@ -57,3 +57,9 @@ variable "cloudwatch_alarm_sns_arn" {
   description = "ARN of an SNS topic to notify on alarm. If not set, no cloudwatch alarm is created"
   default     = null
 }
+
+variable "tags" {
+  type        = map(string)
+  description = "Optional tags to apply to the ECS task definition. Merged with, and override, provider default_tags"
+  default     = {}
+}
